@@ -17,3 +17,4 @@ class chatroom_Client ():
 if __name__ == "__main__":
     print("Please enter your username to enter chatroom!")
     print("Testing!!!")
+    print("Testing once again!")
