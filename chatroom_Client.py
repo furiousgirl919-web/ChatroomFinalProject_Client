@@ -1,5 +1,6 @@
 import socket
 import threading
+
 HOST = "127.0.0.1" #make host something user enters personally??
 #my personal IP address is 146.86.116.89
 PORT = 3500
@@ -10,6 +11,8 @@ client_socket = socket.socket(
 )
 
 client_socket.connect((HOST, PORT))
+joined = False
+join_response = threading.Event()
 
 def receive_messages():
     while True:
@@ -19,30 +22,55 @@ def receive_messages():
                 print("Disconnected from server.")
                 break
 
-            print("\nServer: ", message.decode("utf-8"))
+            decoded = message.decode("utf-8")
+            for line in decoded.splitlines():
+                #print(
+                 #   f"DEBUG RECEIVED: {repr(line)}"
+                #)
+                handle_status_code(line)
+            #print(f"RAW SERVER DATA: {repr(decoded)}")
 
-        except:
-            print("Connection lost.")
+        except Exception as e:
+            print("Connection lost: ", e)
             break
 
-    receiver_thread = threading.Thread(
-        target=receive_messages,
-        daemon=True
-    )
+receiver_thread = threading.Thread(
+    target=receive_messages,
+    daemon=True
+)
 
-    receiver_thread.start()
+receiver_thread.start()
 
 def handle_status_code(message):
+    global joined
     if message.startswith("100"):
         print("You are logged into the chatroom!")
+        joined = True
+        join_response.set()
     elif message.startswith("101"):
         print("There is already someone in the chatroom with that username!")
+        joined = False
+        join_response.set()
     elif message.startswith("102"):
         print("Your username is too long! It is a maximum of 16 characters")
+        join_response.set()
     elif message.startswith("103"):
         print("Your username contains an invalid charecter! Usernames can only contain a-z, A-Z and/or 0-9")
+        joined = False
+        join_response.set()
     elif message.startswith("104"):
         print("You have not entered a username")
+        joined = False
+        join_response.set()
+    elif message.startswith("JOINED"):
+        print(f"\n{message}")
+
+    elif message.startswith("LEFT"):
+        print(f"\n{message}")
+
+    elif message.startswith("[PRIVATE]"):
+        print(f"\n{message}")
+
     elif message.startswith("200"):
         print("you left the chatroom")
     elif message.startswith("300") or message.startswith("400"):
@@ -55,32 +83,25 @@ def handle_status_code(message):
         print("The recipient username you entered is invalid")
     elif message.startswith("500"):
         print("an error has occured")
-    else:
-        print("No status code found")
 
 if __name__ == "__main__":
     print("\nChat Room Login")
-    while True:
+    while not joined:
         username = input("Enter your username to join chatroom: ")
-        if username.isalnum() == False or len(username) == 0:
-            print("That is an invalid username! Make sure it only contains charecters a-z, A-Z or 0-9")
-        
-        elif len(username) == 0:
-            print("You didn't enter a username!!")
 
-        else:
-            protocol_message = f"JOIN {username}\n"
-            client_socket.sendall(
-                protocol_message.encode("utf-8")
-            )
-            break
-    
+        protocol_message = f"JOIN {username}\n"
+        join_response.clear()
+        client_socket.sendall(
+            protocol_message.encode("utf-8")
+        )
+
+        join_response.wait()
+        
     while True:
         print("\n ~Chatroom Menu~")
         print("1. Send a public message")
         print("2. Send a private message")
         print("3. Leave the chatroom")
-        print("4. Show connected users")
 
         choice = input("Enter the number corresponding to the action you want to do: ")
 
@@ -104,6 +125,6 @@ if __name__ == "__main__":
             )
             break
         else:
-            print("That was an invalid choice. Please enter 1, 2, 3, or 4")
+            print("That was an invalid choice. Please enter 1, 2, or 3")
 
         
