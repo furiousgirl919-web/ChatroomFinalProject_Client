@@ -1,9 +1,13 @@
 import socket
 import threading
 
-HOST = "146.86.116.89" #make host something user enters personally??
+#HOST = os.getenv("CHAT_HOST", "hose.docker.internal") #make host something user enters personally??
 #my personal IP address is 146.86.116.89
+#PORT = int(os.getenv("CHAT_PORT", "3500"))
+
+HOST = "127.0.0.1"
 PORT = 3500
+
 
 client_socket = socket.socket(
     socket.AF_INET,
@@ -27,22 +31,12 @@ def receive_messages():
 
             decoded = message.decode("utf-8")
             for line in decoded.splitlines():
-                print(
-                    f"DEBUG RECEIVED: {repr(line)}"
-                )
-                handle_status_code(line)
-            print(f"RAW SERVER DATA: {repr(decoded)}")
-
+                if line.strip():
+                    handle_status_code(line.strip())
         except Exception as e:
             print("Connection lost: ", e)
             break
 
-receiver_thread = threading.Thread(
-    target=receive_messages,
-    daemon=True
-)
-
-receiver_thread.start()
 
 def handle_status_code(message):
     global joined
@@ -51,28 +45,32 @@ def handle_status_code(message):
         joined = True
         join_response.set()
         
+    elif message.startswith("JOINED"):
+        username = message.removeprefix("JOINED ")
+        online_users.add(username)
+        print(f"\n{username} joined the chatroom.")
+
     elif message.startswith("101"):
         print("There is already someone in the chatroom with that username!")
         joined = False
         join_response.set()
+
     elif message.startswith("102"):
         print("Your username is too long! It is a maximum of 16 characters")
+        joined = False
         join_response.set()
+
     elif message.startswith("103"):
         print("Your username contains an invalid charecter! Usernames can only contain a-z, A-Z and/or 0-9")
         joined = False
         join_response.set()
+
     elif message.startswith("104"):
         print("You have not entered a username")
         joined = False
         join_response.set()
 
-    elif message.startswith("JOINED"):
-        username = message.removeprefix("JOINED ")
-        online_users.add(username)
-        print(f"\n{username} joined the chatroom.")
-        #print(f"Current users: {online_users}")
-
+        
     elif message.startswith("LEFT"):
         username = message.removeprefix("LEFT ")
         online_users.remove(username)
@@ -104,6 +102,12 @@ def handle_status_code(message):
     elif message.startswith("500"):
         print("an error has occured")
         
+receiver_thread = threading.Thread(
+    target=receive_messages,
+    daemon=True
+)
+
+receiver_thread.start()
 
 if __name__ == "__main__":
     print("\nChat Room Login")
