@@ -122,9 +122,9 @@ if __name__ == "__main__":
 
         join_response.wait()
         
-    while True:
+    while True and joined:
         print("\n ~Chatroom Menu~ \n1. Send a public message\n2. Send a private message\n3. Leave the chatroom")
-        choice = input("Enter the number corresponding to the action you want to do: ")
+        choice = input("\nEnter the number corresponding to the action you want to do: ")
 
         if choice == "1":
             message = input("Enter message: ")
